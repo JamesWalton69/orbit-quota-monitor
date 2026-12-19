@@ -1,0 +1,336 @@
+
+<style>
+  .orbit-hide-col { display: none !important; }
+  .orbit-managed-cell > :not(.orbit-custom-cell) { display: none !important; }
+  .orbit-custom-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .orbit-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+  }
+  .orbit-pill-5h-high { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+  .orbit-pill-5h-mid  { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+  .orbit-pill-5h-low  { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+  .orbit-pill-wk-high { background: rgba(139, 92, 246, 0.22); color: #c4b5fd; }
+  .orbit-pill-wk-mid  { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+  .orbit-pill-wk-low  { background: rgba(234, 88, 12, 0.24); color: #fb923c; }
+  .orbit-sub {
+    margin-top: 3px;
+    font-size: 11px;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+  .orbit-age-fresh { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+  .orbit-age-stale { font-size: 12px; font-weight: 600; color: #f59e0b; white-space: nowrap; }
+  html[data-agq-theme="light"] .orbit-pill-5h-high { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+  html[data-agq-theme="light"] .orbit-pill-5h-mid  { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+  html[data-agq-theme="light"] .orbit-pill-5h-low  { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+  html[data-agq-theme="light"] .orbit-pill-wk-high { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
+  html[data-agq-theme="light"] .orbit-pill-wk-mid  { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+  html[data-agq-theme="light"] .orbit-pill-wk-low  { background: rgba(234, 88, 12, 0.14); color: #c2410c; }
+  html[data-agq-theme="light"] .orbit-sub { color: #64748b; }
+  html[data-agq-theme="light"] .orbit-age-fresh { color: #64748b; }
+  html[data-agq-theme="light"] .orbit-age-stale { color: #b45309; }
+</style>
+<script>
+(function () {
+  var intervalMs = 30000;
+  var lastFetchAt = Date.now();
+  var latestState = window.__ORBIT_SNAPSHOT__ || null;
+  var origFetch = window.fetch.bind(window);
+  var observer = null;
+  var rafScheduled = false;
+
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var p = origFetch(input, init);
+    if (url.indexOf('/api/state') !== -1) {
+      lastFetchAt = Date.now();
+      p.then(function (res) {
+        if (!res || !res.ok) return null;
+        return res.clone().json();
+      }).then(function (data) {
+        if (data && data.quota) {
+          latestState = data;
+          schedulePatch();
+        }
+      }).catch(function () {});
+    }
+    return p;
+  };
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function fmtCountdown(ms) {
+    if (!ms || ms <= 0) return 'Ready';
+    var totalSec = Math.floor(ms / 1000);
+    var d = Math.floor(totalSec / 86400);
+    var h = Math.floor((totalSec % 86400) / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    if (d > 0) return d + 'd ' + h + 'h ' + pad2(m) + 'm ' + pad2(s) + 's';
+    if (h > 0) return h + 'h ' + pad2(m) + 'm ' + pad2(s) + 's';
+    if (m > 0) return m + 'm ' + pad2(s) + 's';
+    return s + 's';
+  }
+
+  function fmtAge(ms) {
+    if (!ms || ms < 0) return '0s ago';
+    var totalSec = Math.floor(ms / 1000);
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    if (h > 0) return h + 'h ' + pad2(m) + 'm ' + pad2(s) + 's ago';
+    if (m > 0) return m + 'm ' + pad2(s) + 's ago';
+    return s + 's ago';
+  }
+
+  function fmtClock(ts, includeDate) {
+    if (!ts || ts <= 0) return '';
+    var dt = new Date(ts);
+    var hm = pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+    if (!includeDate) return 'at ' + hm;
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return 'at ' + months[dt.getMonth()] + ' ' + dt.getDate() + ', ' + hm;
+  }
+
+  function getMetrics(acc, now) {
+    var pct5h = null;
+    var ts5h = 0;
+    var pctWeekly = null;
+    var tsWeekly = 0;
+    var weeklyLabel = 'Weekly Quota';
+
+    var models = acc.models || [];
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i];
+      if (m.windowTier === '5h' || m.name === '5-Hour Quota') {
+        pct5h = typeof m.percentage === 'number' ? Math.round(m.percentage) : pct5h;
+        ts5h = Number(m.resetTimestamp) || ts5h;
+      } else if (m.windowTier === 'weekly' || m.name === 'Weekly Quota') {
+        pctWeekly = typeof m.percentage === 'number' ? Math.round(m.percentage) : pctWeekly;
+        tsWeekly = Number(m.resetTimestamp) || tsWeekly;
+      }
+    }
+
+    var groups = acc.quotaGroups || [];
+    for (var g = 0; g < groups.length; g++) {
+      if (groups[g].displayName) weeklyLabel = groups[g].displayName;
+      var buckets = groups[g].buckets || [];
+      for (var b = 0; b < buckets.length; b++) {
+        var bk = buckets[b];
+        if (bk.window === '5h') {
+          if (pct5h === null && typeof bk.percentage === 'number') pct5h = Math.round(bk.percentage);
+          if (!ts5h && bk.resetTimestamp) ts5h = Number(bk.resetTimestamp);
+        } else if (bk.window === 'weekly') {
+          if (pctWeekly === null && typeof bk.percentage === 'number') pctWeekly = Math.round(bk.percentage);
+          if (!tsWeekly && bk.resetTimestamp) tsWeekly = Number(bk.resetTimestamp);
+        }
+      }
+    }
+
+    if (ts5h > 0 && ts5h <= now && (pct5h === null || pct5h < 100)) pct5h = 100;
+    if (tsWeekly > 0 && tsWeekly <= now && (pctWeekly === null || pctWeekly < 100)) pctWeekly = 100;
+
+    return {
+      pct5h: pct5h,
+      ts5h: ts5h,
+      pctWeekly: pctWeekly,
+      tsWeekly: tsWeekly,
+      weeklyLabel: weeklyLabel,
+      lastUpdated: Number(acc.lastUpdated) || 0,
+    };
+  }
+
+  function ensureCustomBox(cell, role) {
+    if (!cell.classList.contains('orbit-managed-cell')) {
+      cell.classList.add('orbit-managed-cell');
+    }
+    var box = cell.querySelector(':scope > .orbit-custom-cell[data-orbit-role="' + role + '"]');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'orbit-custom-cell';
+      box.setAttribute('data-orbit-role', role);
+      cell.appendChild(box);
+    }
+    return box;
+  }
+
+  function setTwoLineBox(box, pillClass, pillText, subText) {
+    var pill = box.querySelector('.orbit-pill');
+    var sub = box.querySelector('.orbit-sub');
+    if (!pill) {
+      pill = document.createElement('div');
+      box.appendChild(pill);
+    }
+    if (!sub) {
+      sub = document.createElement('div');
+      sub.className = 'orbit-sub';
+      box.appendChild(sub);
+    }
+    if (pill.className !== 'orbit-pill ' + pillClass) pill.className = 'orbit-pill ' + pillClass;
+    if (pill.textContent !== pillText) pill.textContent = pillText;
+    if (sub.textContent !== subText) sub.textContent = subText;
+  }
+
+  function render5hCell(cell, m, now) {
+    var box = ensureCustomBox(cell, '5h');
+    var pct = m.pct5h !== null ? m.pct5h : 100;
+    var hasFuture = m.ts5h > now;
+    var isFull = pct >= 100;
+    // A full, unused window is not counting down to anything: show "Full" with
+    // a static reset clock instead of a live timer that looks like usage.
+    var timerText = isFull ? 'Full' : (hasFuture ? fmtCountdown(m.ts5h - now) : 'Ready');
+    var pillText = pct + '% left \u00b7 ' + timerText;
+    // Google rolls an unused window's reset timestamp forward with the clock,
+    // so showing it for a 100% window looks like a slow countdown. Hide it.
+    var subText = isFull ? '5h window full' : (hasFuture ? fmtClock(m.ts5h, false) : '5h ready');
+    var pillClass = pct >= 50 ? 'orbit-pill-5h-high' : (pct >= 20 ? 'orbit-pill-5h-mid' : 'orbit-pill-5h-low');
+    setTwoLineBox(box, pillClass, pillText, subText);
+  }
+
+  function renderWeeklyCell(cell, m, now) {
+    var box = ensureCustomBox(cell, 'weekly');
+    if (m.pctWeekly === null && !m.tsWeekly) {
+      setTwoLineBox(box, 'orbit-pill-wk-high', 'No weekly cap', '5h window only');
+      return;
+    }
+    var pct = m.pctWeekly !== null ? m.pctWeekly : 100;
+    var hasFuture = m.tsWeekly > now;
+    var isFull = pct >= 100;
+    var timerText = isFull ? 'Full' : (hasFuture ? fmtCountdown(m.tsWeekly - now) : 'Ready');
+    var pillText = pct + '% left \u00b7 ' + timerText;
+    var subText = isFull ? m.weeklyLabel : ((hasFuture ? fmtClock(m.tsWeekly, true) + ' \u00b7 ' : '') + m.weeklyLabel);
+    var pillClass = pct >= 50 ? 'orbit-pill-wk-high' : (pct >= 20 ? 'orbit-pill-wk-mid' : 'orbit-pill-wk-low');
+    setTwoLineBox(box, pillClass, pillText, subText);
+  }
+
+  function renderAgeCell(cell, m, now) {
+    var box = ensureCustomBox(cell, 'age');
+    var ageMs = m.lastUpdated > 0 ? Math.max(0, now - m.lastUpdated) : 0;
+    var text = fmtAge(ageMs);
+    var cls = ageMs >= 1800000 ? 'orbit-custom-cell orbit-age-stale' : 'orbit-custom-cell orbit-age-fresh';
+    if (box.className !== cls) box.className = cls;
+    if (box.textContent !== text) box.textContent = text;
+  }
+
+  function patchDashboard() {
+    if (!latestState || !latestState.quota || !latestState.quota.accounts || !document.body) return;
+    var accounts = latestState.quota.accounts;
+    var emails = Object.keys(accounts).sort(function (a, b) { return b.length - a.length; });
+    if (emails.length === 0) return;
+
+    if (observer) observer.disconnect();
+    try {
+      var now = Date.now();
+      var tables = document.querySelectorAll('table');
+      for (var t = 0; t < tables.length; t++) {
+        var table = tables[t];
+        var ths = table.querySelectorAll('thead tr th');
+        if (ths.length === 0) continue;
+
+        var avgIdx = -1;
+        var fiveHIdx = -1;
+        var weeklyIdx = -1;
+        var ageIdx = -1;
+
+        for (var c = 0; c < ths.length; c++) {
+          var label = (ths[c].textContent || '').trim();
+          if (/^avg$/i.test(label)) avgIdx = c;
+          else if (/^5h\s*(reset|limit|quota)/i.test(label)) fiveHIdx = c;
+          else if (/^weekly\s*reset/i.test(label)) weeklyIdx = c;
+          else if (/^snapshot\s*age/i.test(label)) ageIdx = c;
+        }
+
+        if (avgIdx !== -1) ths[avgIdx].classList.add('orbit-hide-col');
+        // The React table already labels this column "5h reset"; the old vanilla
+        // dashboard needed a rename, but appending a second label stacks two
+        // headers on top of each other here, so leave it alone.
+
+        var rows = table.querySelectorAll('tbody tr');
+        for (var r = 0; r < rows.length; r++) {
+          var row = rows[r];
+          var tds = row.querySelectorAll('td');
+          if (tds.length === 0) continue;
+
+          if (avgIdx !== -1 && tds[avgIdx]) {
+            tds[avgIdx].classList.add('orbit-hide-col');
+          }
+
+          var rowText = row.textContent || '';
+          var matchedAcc = null;
+          for (var e = 0; e < emails.length; e++) {
+            if (rowText.indexOf(emails[e]) !== -1) {
+              matchedAcc = accounts[emails[e]];
+              break;
+            }
+          }
+          if (!matchedAcc) continue;
+
+          var metrics = getMetrics(matchedAcc, now);
+          if (fiveHIdx !== -1 && tds[fiveHIdx]) render5hCell(tds[fiveHIdx], metrics, now);
+          if (weeklyIdx !== -1 && tds[weeklyIdx]) renderWeeklyCell(tds[weeklyIdx], metrics, now);
+          if (ageIdx !== -1 && tds[ageIdx]) renderAgeCell(tds[ageIdx], metrics, now);
+        }
+      }
+    } finally {
+      if (observer && document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    }
+  }
+
+  function schedulePatch() {
+    if (rafScheduled) return;
+    rafScheduled = true;
+    requestAnimationFrame(function () {
+      rafScheduled = false;
+      patchDashboard();
+    });
+  }
+
+  function triggerAutoRefresh() {
+    if (document.visibilityState !== 'visible') return;
+    var before = lastFetchAt;
+    window.dispatchEvent(new CustomEvent('agq:browserRefresh'));
+    setTimeout(function () {
+      if (lastFetchAt === before) {
+        var btns = document.querySelectorAll('button');
+        for (var i = 0; i < btns.length; i++) {
+          if (!btns[i].disabled && /refresh/i.test(btns[i].textContent || '')) {
+            btns[i].click();
+            break;
+          }
+        }
+      }
+    }, 400);
+  }
+
+  function initObserver() {
+    if (!document.body) {
+      setTimeout(initObserver, 50);
+      return;
+    }
+    observer = new MutationObserver(schedulePatch);
+    observer.observe(document.body, { childList: true, subtree: true });
+    patchDashboard();
+  }
+
+  initObserver();
+  setInterval(patchDashboard, 1000);
+  setInterval(triggerAutoRefresh, intervalMs);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      patchDashboard();
+      if (Date.now() - lastFetchAt > 5000) triggerAutoRefresh();
+    }
+  });
+})();
+</script>

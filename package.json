@@ -1,0 +1,283 @@
+{
+  "name": "antigravity-multi-id-quota",
+  "displayName": "Antigravity Multi-ID Quota",
+  "description": "Real-time AI quota dashboard for Antigravity — 15-account board, 5h/weekly windows, <=60m reset radar, Telegram & WhatsApp alerts.",
+  "version": "1.1.4",
+  "publisher": "ManaphatDev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AdnanShahria/Orbit-Antigravity-Multi-User-Quota.git"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "ai",
+    "quota",
+    "gemini",
+    "antigravity",
+    "usage",
+    "tracker"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "agq.showDashboard",
+        "title": "AGQ: Open Quota Dashboard",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "agq.refresh",
+        "title": "AGQ: Refresh Quota",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agq.openDashboard",
+        "title": "AGQ: Open Quota Dashboard"
+      }
+    ],
+    "configuration": {
+      "title": "Antigravity Multi-ID Quota",
+      "properties": {
+        "agq.refreshInterval": {
+          "type": "number",
+          "default": 15,
+          "description": "Local Antigravity daemon read interval in seconds (127.0.0.1 only; never sends requests to Google or website)"
+        },
+        "agq.warningThreshold": {
+          "type": "number",
+          "default": 70,
+          "description": "Usage percentage to show warning (yellow)"
+        },
+        "agq.criticalThreshold": {
+          "type": "number",
+          "default": 90,
+          "description": "Usage percentage to show critical (red)"
+        },
+        "agq.statusBarPosition": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "default": "right",
+          "description": "Status bar item position"
+        },
+        "agq.enableNotifications": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Enable/disable quota alerts when running low or after reset"
+        },
+        "agq.enableRadarNotification": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Enable/disable alerts when an account enters the <= 60-minute reset radar window"
+        },
+        "agq.notificationWarningThreshold": {
+          "type": "number",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Remaining percentage below which a warning notification is triggered (default: 20%)"
+        },
+        "agq.enableOptimisticReset": {
+          "type": "boolean",
+          "default": true,
+          "description": "Optimistically predict quota reset to 100% locally when the exact reset time is reached, instead of waiting for API sync."
+        },
+        "agq.dashboardTheme": {
+          "type": "string",
+          "enum": [
+            "classic",
+            "native",
+            "vibrant",
+            "custom"
+          ],
+          "default": "classic",
+          "description": "Default theme for the Quota Dashboard"
+        },
+        "agq.customTheme.background": {
+          "type": "string",
+          "default": "#0f172a",
+          "description": "Background HEX color for the Custom Theme"
+        },
+        "agq.customTheme.card": {
+          "type": "string",
+          "default": "#1e293b",
+          "description": "Card background HEX color for the Custom Theme"
+        },
+        "agq.customTheme.accent": {
+          "type": "string",
+          "default": "#38bdf8",
+          "description": "Accent HEX color (progress bars, borders) for the Custom Theme"
+        },
+        "agq.customTheme.textPrimary": {
+          "type": "string",
+          "default": "#f8fafc",
+          "description": "Primary text HEX color for the Custom Theme"
+        },
+        "agq.customTheme.textSecondary": {
+          "type": "string",
+          "default": "#94a3b8",
+          "description": "Secondary text HEX color for the Custom Theme"
+        },
+        "agq.telegram.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Enable Telegram Bot quota alerts (bot token stored securely in SecretStorage)"
+        },
+        "agq.telegram.chatId": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Telegram Chat ID to receive quota alerts"
+        },
+        "agq.telegram.notifyOnRadar60m": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send Telegram alerts for <= 60-minute reset radar"
+        },
+        "agq.telegram.notifyOnWarning": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send Telegram alerts when quota is low"
+        },
+        "agq.telegram.notifyOnEmpty": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send Telegram alerts when quota reaches 0%"
+        },
+        "agq.telegram.notifyOnRestored": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send Telegram alerts when quota resets"
+        },
+        "agq.whatsapp.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Enable WhatsApp Bot quota alerts (tokens stored securely in SecretStorage)"
+        },
+        "agq.whatsapp.mode": {
+          "type": "string",
+          "scope": "application",
+          "enum": [
+            "meta-cloud",
+            "custom-bridge"
+          ],
+          "default": "meta-cloud",
+          "description": "WhatsApp delivery backend: official Meta Cloud API or local/HTTPS bridge"
+        },
+        "agq.whatsapp.phoneNumberId": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Meta WhatsApp Cloud API Phone Number ID"
+        },
+        "agq.whatsapp.recipientPhone": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Recipient phone number in E.164 format (digits only, e.g. 8801712345678)"
+        },
+        "agq.whatsapp.bridgeUrl": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Custom WhatsApp bridge endpoint URL (HTTPS or http://127.0.0.1 / localhost)"
+        },
+        "agq.whatsapp.notifyOnRadar60m": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send WhatsApp alerts for <= 60-minute reset radar"
+        },
+        "agq.whatsapp.notifyOnWarning": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send WhatsApp alerts when quota is low"
+        },
+        "agq.whatsapp.notifyOnEmpty": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send WhatsApp alerts when quota reaches 0%"
+        },
+        "agq.whatsapp.notifyOnRestored": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Send WhatsApp alerts when quota resets"
+        },
+        "agq.cloudflare.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Enable manual Cloudflare Pages /api/sync push when clicking Refresh or Test Sync (no automatic background website requests)"
+        },
+        "agq.cloudflare.syncUrl": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Cloudflare Pages /api/sync endpoint URL (HTTPS, or http://127.0.0.1 for local wrangler pages dev)"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agq-sidebar",
+          "title": "Antigravity Multi-ID Quota",
+          "icon": "media/sidebar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "agq-sidebar": [
+        {
+          "type": "webview",
+          "id": "agq.sidebarView",
+          "name": "Quota Overview",
+          "icon": "media/sidebar-icon.svg"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile && npm run build:webview",
+    "compile": "tsc -p ./",
+    "build:webview": "npm --prefix webview-ui run build",
+    "build:pages": "npm --prefix webview-ui run build:pages",
+    "build:site": "npm --prefix webview-ui run build:site",
+    "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File ./build-orbit-native.ps1",
+    "install:app": "powershell -NoProfile -ExecutionPolicy Bypass -File ./install-orbit-app.ps1",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test out/test/quotaLogic.test.js",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0",
+    "@vscode/vsce": "^2.22.0"
+  }
+}

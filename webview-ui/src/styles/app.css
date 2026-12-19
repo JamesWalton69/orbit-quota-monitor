@@ -1,0 +1,82 @@
+@import "../../styles/globals.css";
+
+:root {
+  --font-inter: var(--vscode-font-family, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --font-mono-source: var(--vscode-editor-font-family, ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-inter);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native VS Code theme mapping: inherits live editor/sidebar tokens */
+html[data-agq-theme="native"] {
+  --color-background-full: var(--vscode-editor-background, #18181b);
+  --color-background-primary-default: var(--vscode-editorWidget-background, #1f1f23);
+  --color-background-primary-hover: var(--vscode-list-hoverBackground, #27272a);
+  --color-background-primary-active: var(--vscode-list-activeSelectionBackground, #2e2e33);
+  --color-background-secondary-default: var(--vscode-sideBar-background, #18181b);
+  --color-background-secondary-hover: var(--vscode-list-hoverBackground, #27272a);
+  --color-background-tertiary-default: var(--vscode-input-background, #27272a);
+  --color-background-tertiary-hover: var(--vscode-list-hoverBackground, #303036);
+  --color-background-inner-default: var(--vscode-editor-background, #18181b);
+  --color-text-primary: var(--vscode-foreground, #f4f4f5);
+  --color-text-secondary: var(--vscode-descriptionForeground, #a1a1aa);
+  --color-text-tertiary: var(--vscode-disabledForeground, #71717a);
+  --color-border-button-default: var(--vscode-widget-border, rgba(255, 255, 255, 0.12));
+  --color-border-button-hover: var(--vscode-focusBorder, rgba(255, 255, 255, 0.24));
+  --color-separator-border: var(--vscode-panel-border, rgba(255, 255, 255, 0.1));
+  --color-accent-500: var(--vscode-textLink-foreground, #3b82f6);
+  --color-accent-600: var(--vscode-textLink-activeForeground, #2563eb);
+  --color-border-focus-ring: var(--vscode-focusBorder, #3b82f6);
+}
+
+/* Vibrant dark theme: high-contrast cyan accent over deep graphite */
+html.dark[data-agq-theme="vibrant"] {
+  --color-background-full: #0a0c14;
+  --color-background-primary-default: #111524;
+  --color-background-primary-hover: #171d31;
+  --color-background-secondary-default: #0e111d;
+  --color-background-tertiary-default: #161b2e;
+  --color-background-inner-default: #0b0e18;
+  --color-border-button-default: rgba(148, 163, 184, 0.16);
+  --color-separator-border: rgba(148, 163, 184, 0.12);
+  --color-accent-400: #22d3ee;
+  --color-accent-500: #06b6d4;
+  --color-accent-600: #0891b2;
+}
+
+/* Custom theme variables populated dynamically via CSS custom properties */
+html[data-agq-theme="custom"] {
+  --color-background-full: var(--agq-custom-bg, #0f172a);
+  --color-background-primary-default: var(--agq-custom-card, #1e293b);
+  --color-background-secondary-default: var(--agq-custom-card, #1e293b);
+  --color-background-inner-default: var(--agq-custom-bg, #0f172a);
+  --color-text-primary: var(--agq-custom-tx, #f8fafc);
+  --color-text-secondary: var(--agq-custom-tx2, #94a3b8);
+  --color-accent-500: var(--agq-custom-accent, #38bdf8);
+  --color-accent-600: var(--agq-custom-accent, #38bdf8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

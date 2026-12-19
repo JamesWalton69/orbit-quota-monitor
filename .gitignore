@@ -1,0 +1,18 @@
+node_modules/
+out/
+.vscode-test/
+*.vsix
+webview-ui/dist/
+.wrangler/
+webview-ui/.wrangler/
+.local-build/
+
+# Orbit standalone monitor runtime files (state, logs, compiled exe)
+.orbit-state.json
+.orbit-state.json.tmp
+orbit-server.log
+orbit-monitor.exe
+orbit-native-test.exe
+native/orbit-live-client.inc
+
+*.tsbuildinfo
